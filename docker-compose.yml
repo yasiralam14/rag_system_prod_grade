@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: bankrag-postgres
+    environment:
+      POSTGRES_USER: bankrag
+      POSTGRES_PASSWORD: bankrag
+      POSTGRES_DB: bankrag
+    ports:
+      - "5432:5432"
+    volumes:
+      - bankrag-postgres:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bankrag -d bankrag"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
+    env_file: .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ui:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    command: streamlit run apps/ui/Home.py --server.address 0.0.0.0 --server.port 8501
+    env_file: .env
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
+
+volumes:
+  bankrag-postgres:
